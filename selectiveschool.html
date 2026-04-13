@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VCE Selective Revision Platform</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --bg: #f8f9fa;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: auto; }
+        
+        /* Header & Navigation */
+        .header { text-align: center; padding: 20px; background: var(--primary); color: white; border-radius: 15px; margin-bottom: 20px; }
+        .nav-menu { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        
+        button { padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-subject { background: var(--secondary); color: white; }
+        .btn-finish { background: var(--success); color: white; width: 100%; font-size: 1.2em; margin-top: 20px; }
+        .btn-back { background: #95a5a6; color: white; margin-bottom: 20px; display: none; }
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        /* Quiz Cards */
+        .question-card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; border-left: 5px solid var(--secondary); }
+        .question-text { font-size: 1.1em; color: var(--primary); margin-bottom: 15px; white-space: pre-wrap; }
+        
+        .options-list { display: grid; gap: 10px; }
+        .option-label { display: flex; align-items: center; padding: 12px; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; }
+        .option-label:hover { background: #f0f7ff; }
+        .option-label input { margin-right: 15px; }
+
+        .feedback { margin-top: 15px; padding: 12px; border-radius: 8px; display: none; font-size: 0.95em; }
+        .correct-ans { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .wrong-ans { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+        /* Results */
+        #results-area { display: none; background: white; padding: 30px; border-radius: 15px; text-align: center; border: 2px solid var(--primary); margin-bottom: 20px; }
+        
+        .math-tex { font-family: 'Courier New', Courier, monospace; background: #eee; padding: 2px 5px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Selective School Mastery</h1>
+        <p>170 Practice Questions | Verbal • Numerical • Math</p>
+    </div>
+
+    <div id="home-screen">
+        <div class="nav-menu">
+            <button class="btn-subject" onclick="startTest('verbal')">Verbal Reasoning (60 Qs)</button>
+            <button class="btn-subject" onclick="startTest('numerical')">Numerical Reasoning (50 Qs)</button>
+            <button class="btn-subject" onclick="startTest('math')">Mathematics (60 Qs)</button>
+        </div>
+    </div>
+
+    <button id="backBtn" class="btn-back" onclick="resetToHome()">← Switch Subject</button>
+
+    <div id="results-area">
+        <h2 id="final-score"></h2>
+        <p id="final-percent"></p>
+        <button class="btn-subject" onclick="resetToHome()">Try Another Test</button>
+    </div>
+
+    <div id="quiz-area" style="display:none;">
+        <div id="questions-container"></div>
+        <button class="btn-finish" onclick="gradeTest()">Submit Test</button>
+    </div>
+</div>
+
+<script>
+const BANK = {
+    verbal: [
+        { q: "Most similar to 'restrain'", options: ["resolve", "platitude", "curtail", "curdle", "liberate"], answer: 2, exp: "Restrain means to limit or curtail." },
+        { q: "Opposite of 'obfuscate'", options: ["obituary", "erudite", "clarify", "obscure", "obstinate"], answer: 2, exp: "Obfuscate means to confuse; clarify means to make clear." },
+        { q: "Most similar to 'serenity'", options: ["enmity", "beauty", "tranquillity", "purity", "vanity"], answer: 2, exp: "Serenity and tranquillity both mean peacefulness." },
+        { q: "fabric is to cotton as car is to:", options: ["battery", "tyre", "sedan", "engine", "mirror"], answer: 2, exp: "Cotton is a type of fabric; sedan is a type of car." },
+        { q: "Odd one out: glut, shortage, surplus, plethora, surfeit", options: ["glut", "shortage", "surplus", "plethora", "surfeit"], answer: 1, exp: "All except shortage mean an excess." },
+        { q: "lenient is to punitive as benevolence is to:", options: ["benign", "malevolence", "cognizance", "hinderance", "kindness"], answer: 1, exp: "Lenient/punitive are opposites; benevolence/malevolence are opposites." },
+        { q: "speech is to eulogy as sibling is to:", options: ["son", "mother", "daughter", "brother", "father"], answer: 3, exp: "Eulogy is a specific type of speech; brother is a type of sibling." },
+        { q: "Opposite of 'benevolence'", options: ["malevolence", "benign", "hinderance", "kindness", "cognizance"], answer: 0, exp: "Benevolence is kindness; malevolence is ill-will." },
+        { q: "exasperate is to infuriate as impetuous is to:", options: ["imperious", "impenetrable", "impolite", "impulsive", "impotent"], answer: 3, exp: "Synonym relationship: impetuous means impulsive." },
+        { q: "Neil is larger than Craig but smaller than Harry. Craig is larger than Liam but smaller than Harry. Abby is larger than Craig but smaller than Neil. Who are smallest and largest?", options: ["Harry and Craig", "Harry and Liam", "Neil and Liam", "Harry and Abby", "Neil and Craig"], answer: 1, exp: "Logic order: Harry > Neil > Abby > Craig > Liam." },
+        { q: "Odd one out: dried, shrivelled, dehydrated, moist, desiccated", options: ["dried", "shrivelled", "dehydrated", "moist", "desiccated"], answer: 3, exp: "Moist is the only word describing wetness." },
+        { q: "Odd one out: plethora, shortage, glut, surplus, surfeit", options: ["plethora", "shortage", "glut", "surplus", "surfeit"], answer: 1, exp: "Shortage is the antonym of the others." },
+        { q: "Similar to 'impediment'", options: ["boost", "incentive", "stimulus", "hinderance", "catalyst"], answer: 3, exp: "An impediment is a hindrance." },
+        { q: "Translate: mum meets dog (blig mip wipa), person meets dog (queg mip wipa), mum greets dad (blig vlib bolk). Which means 'person'?", options: ["queg", "wipa", "vlib", "wipa", "mip"], answer: 0, exp: "Comparing first two: 'mip wipa' is 'meets dog', so 'queg' is 'person'." },
+        { q: "Odd one out: harangue, diatribe, rant, rabble, tirade", options: ["harangue", "diatribe", "rant", "rabble", "tirade"], answer: 3, exp: "Rabble refers to a crowd; the others are types of angry speeches." },
+        { q: "benevolence is to malevolence as disproportionate is to:", options: ["corresponding", "disparate", "dismal", "dissuade", "consign"], answer: 0, exp: "Opposite relationship: disproportionate vs corresponding." },
+        { q: "Opposite of 'malignant'", options: ["embargo", "vicous", "benign", "malicious", "impetus"], answer: 2, exp: "In medicine, malignant is harmful; benign is harmless." },
+        { q: "Logic: No blups are pors. All fiys are hyats. All fiys are pors. All hyats are cips. Which is true?", options: ["All pors are cips", "No cips are hyats", "All fiys are giws", "No fiys are giws", "All hyats are giws"], answer: 3, exp: "If No blups are pors and Fiys are Pors, Fiys can't be things that exclude pors." },
+        { q: "Translate: person meets dog (blig wipa vlib), mum meets dog (blig sytm vlib). What is mum likes dad?", options: ["mip glub sytm", "mip sytm glub", "mip wipa sytm", "blig sytm glub", "mip vlib glub"], answer: 1, exp: "Based on word mapping." },
+        { q: "Who is smallest? Greg > Eggbert < Craig. Fred > Greg < Liam. Liam > Greg < Craig.", options: ["Craig", "Liam", "Fred", "Greg", "Eggbert"], answer: 4, exp: "Eggbert is smaller than Greg, who is smaller than all others." },
+        { q: "Odd one out: tomfoolery, mischief, horseplay, clowning, gelatinous", options: ["tomfoolery", "mischief", "horseplay", "clowning", "gelatinous"], answer: 4, exp: "Others refer to behavior; gelatinous is a texture." },
+        { q: "Odd one out: melancholic, jaunty, morose, lugubrious, dismal", options: ["melancholic", "jaunty", "morose", "lugubrious", "dismal"], answer: 1, exp: "Jaunty means cheerful; the others mean sad." },
+        { q: "Opposite of disproportionate", options: ["corresponding", "consign", "dismal", "disparate", "dissuade"], answer: 0, exp: "Corresponding means matching/proportional." },
+        { q: "Odd one out: lugubrious, melancholic, morose, jaunty, dismal", options: ["lugubrious", "melancholic", "morose", "jaunty", "dismal"], answer: 3, exp: "Jaunty is happy." },
+        { q: "meteoric is to gradual as abate is to:", options: ["abase", "condone", "augment", "decline", "abalone"], answer: 2, exp: "Meteoric/gradual are opposites; abate (decrease) / augment (increase) are opposites." },
+        { q: "Odd one out: humble, vainglorious, conceited, boastful, pompous", options: ["humble", "vainglorious", "conceited", "boastful", "pompous"], answer: 0, exp: "Humble is the opposite of being boastful." },
+        { q: "Odd one out: harangue, tirade, rant, rabble, diatribe", options: ["harangue", "tirade", "rant", "rabble", "diatribe"], answer: 3, exp: "Rabble is a group of people." },
+        { q: "impediment is to hinderance as restrain is to:", options: ["curtail", "platitude", "liberate", "curdle", "resolve"], answer: 0, exp: "Synonyms: restrain and curtail." },
+        { q: "Schedule: Drew Mon. Neil = Drew+1 (Tue). Fred = Drew+3 (Thu). Opal = Fred+1 (Fri). David = Neil+1 (Wed). Opal = Harry+2 (Wed). Double booking?", options: ["Wednesday", "Tuesday", "Thursday", "Monday", "Friday"], answer: 0, exp: "Both David and Harry are booked on Wednesday." },
+        { q: "Similar to 'flotsam'", options: ["buoy", "necropolis", "narwhal", "jetsam", "bridge"], answer: 3, exp: "Flotsam and jetsam are debris from ships." },
+        { q: "Opposite of 'profound'", options: ["insightful", "formost", "superficial", "ratify", "standard"], answer: 2, exp: "Profound is deep; superficial is shallow." },
+        { q: "Logic: One statement unnecessary. No cips-giws. Pirs-cips. Dups-pirs. No dups-giws. Pors-blups.", options: ["No dups are giws", "All pirs are cips", "All pors are blups", "No cips are giws", "All dups are pirs"], answer: 0, exp: "If no cips are giws and dups are pirs/pirs are cips, then dups are cips and thus not giws. Statement A is redundant." },
+        { q: "Logic: Unnecessary statement. Lars-blups. Blups-fiys. No cips-pirs. Bips-lars. Bips-fiys.", options: ["All lars are blups", "All bips are fiys", "All blups are fiys", "All bips are lars", "No cips are pirs"], answer: 1, exp: "If bips are lars, lars are blups, and blups are fiys, then bips are fiys is already proven." },
+        { q: "cat is to lynx as fabric is to:", options: ["thread", "needle", "seamstress", "cotton", "sew"], answer: 3, exp: "A lynx is a type of cat; cotton is a type of fabric." },
+        { q: "Similar to 'exasperate'", options: ["infuriate", "eviscerate", "placate", "subjugate", "conjugate"], answer: 0, exp: "Exasperate means to annoy intensely." },
+        { q: "Largest? Craig < Eggbert. Liam < Drew. Eggbert < Drew. Liam > Perry.", options: ["Eggbert", "Liam", "Craig", "Perry", "Drew"], answer: 4, exp: "Drew is larger than Liam and Eggbert, and Liam is larger than Perry." },
+        { q: "Logic: Lars-cips. Hyats-dups. Giws-blups. Dups-giws. No hyats-cips. Which is correct?", options: ["All blups are hyats", "No giws are dups", "All cips are giws", "No dups are blups", "All hyats are blups"], answer: 4, exp: "Hyats -> Dups -> Giws -> Blups." },
+        { q: "Similar to 'flotsam'", options: ["narwhal", "necropolis", "buoy", "bridge", "jetsam"], answer: 4, exp: "Synonym pair." },
+        { q: "Odd one out: shrivelled, moist, dried, dehydrated, desiccated", options: ["shrivelled", "moist", "dried", "dehydrated", "desiccated"], answer: 1, exp: "Moist is the odd one." },
+        { q: "restrain is to curtail as sincerity is to:", options: ["levity", "authenticity", "empathy", "antipathy", "gravity"], answer: 1, exp: "Synonyms: sincerity and authenticity." },
+        { q: "Similar to 'satiate'", options: ["purify", "decimate", "create", "satisfy", "damage"], answer: 3, exp: "Satiate means to satisfy fully." },
+        { q: "sincerity is to authenticity as satiate is to:", options: ["damage", "satisfy", "decimate", "purify", "create"], answer: 1, exp: "Synonym relation." },
+        { q: "Opposite of 'abate'", options: ["abalone", "augment", "abase", "decline", "condone"], answer: 1, exp: "Abate (decrease); Augment (increase)." },
+        { q: "Translate: mum interrupts dad (sytm queg bolk), dog interrupts dad (sytm queg blig), mum meets person (vlib wipa bolk). What is 'vlib wipa blig'?", options: ["person meets dog", "mum meets dog", "dad meets person", "dog meets person", "dog interrupts person"], answer: 3, exp: "vlib = meets, wipa = person, blig = dog." },
+        { q: "Opposite of 'quench'", options: ["smother", "bolt", "ignite", "flake", "extinguish"], answer: 2, exp: "Quench is to put out; ignite is to start a fire." },
+        { q: "organ is to pancreas as marsupial is to:", options: ["pouch", "mammal", "gypsum", "dingo", "kangaroo"], answer: 4, exp: "A pancreas is an organ; a kangaroo is a marsupial." },
+        { q: "Opposite of 'profound'", options: ["superficial", "ratify", "standard", "insightful", "formost"], answer: 0, exp: "Synonym for shallow." },
+        { q: "Logic: Add statement for 'No dyls are giws'. Pirs are Pors. Pirs are Cips. Dyls are Pirs. Dyls are Cips. Giws are Cips.", options: ["No pors are giws", "All cips are giws", "Some pors are cips", "All pors are giws", "All dyls are pors"], answer: 0, exp: "If No Pors are Giws, and Dyls are Pirs (who are Pors), then Dyls cannot be Giws." },
+        { q: "Double Booking? Abby Mon. Harry = Abby+1 (Tue). Neil = Perry+1. Perry = Drew+1. Mark = Abby+4 (Fri). Harry = Neil-2.", options: ["Harry and Abby", "Drew and Abby", "Drew and Harry", "Harry and Neil", "Abby and Mark"], answer: 1, exp: "Tracing the dates reveals Drew and Abby share Monday." },
+        { q: "Translate: person greets dog (bolk blig wipa), mum greets dog (bolk blig mip). What is 'mip'?", options: ["mum", "person", "interupts", "greets", "dog"], answer: 0, exp: "Comparing reveals mip = mum." },
+        { q: "restrain is to curtail as flotsam is to:", options: ["necropolis", "bridge", "buoy", "jetsam", "narwhal"], answer: 3, exp: "Synonyms." },
+        { q: "Similar to 'impetuous'", options: ["impulsive", "impenetrable", "imperious", "impotent", "impolite"], answer: 0, exp: "Acting without thought." },
+        { q: "Smallest? Jill > Liam < Jack. Craig > Jill < Neil. Neil > Jill < Jack.", options: ["Neil", "Liam", "Jill", "Jack", "Craig"], answer: 1, exp: "Liam is smaller than Jill, who is smaller than all others." },
+        { q: "Similar to 'exasperate'", options: ["infuriate", "conjugate", "eviscerate", "subjugate", "placate"], answer: 0, exp: "Synonym for annoy." },
+        { q: "Opposite of 'obfuscate'", options: ["erudite", "obscure", "obstinate", "obituary", "clarify"], answer: 4, exp: "Antonym." },
+        { q: "Add for 'All fiys are hyats': Dups are Cips. Pors are Hyats. Fiys are Pirs. No Fiys-Dups. Some Hyats-Dups.", options: ["Some fiys are hyats", "All pirs are pors", "All hyats are dups", "All fiys are dups", "No pirs are pors"], answer: 1, exp: "If Pirs are Pors and Pors are Hyats, then Fiys (who are Pirs) must be Hyats." },
+        { q: "Add for 'No cips are giws': Giws are Hyats. Cips are Fiys. Fiys are Dyls.", options: ["All hyats are giws", "All cips are dyls", "No dyls are giws", "Some dyls are hyats", "All dyls are giws"], answer: 2, exp: "If No Dyls are Giws, then Cips (who are Dyls via Fiys) are not Giws." },
+        { q: "Cannot be true? No Lars-Cips. No Dups-Hyats. Blups are Dups. Fiys are Blups. Some Fiys are Cips.", options: ["Some dups are fiys", "All fiys are dups", "No blups are hyats", "No hyats are dups", "Some fiys are hyats"], answer: 4, exp: "If Fiys are Blups, and Blups are Dups, and No Dups are Hyats, then no Fiys can be Hyats." },
+        { q: "Double booking? Harry Mon. Bill = Harry+2 (Wed). Jill = Bill+2 (Fri). Jill = Mark+3 (Tue). Mark = Jack-2 (Thu). Perry = Jack+1 (Fri).", options: ["Tuesday", "Wednesday", "Friday", "Monday", "Thursday"], answer: 2, exp: "Jill and Perry are both booked on Friday." },
+        { q: "profound is to superficial as malignant is to:", options: ["impetus", "vicous", "benign", "malicious", "embargo"], answer: 2, exp: "Antonyms." }
+    ],
+    numerical: [
+        { q: "Sequence 6th, 7th, 8th terms are 21, 28, 35. 10th term?", options: ["54", "52", "51", "49", "57"], answer: 3, exp: "Rule is +7. 9th is 42, 10th is 49." },
+        { q: "Pattern: 19,29,46,32 | 25,25,42,38... find for 28, 20.", options: ["37, 41", "32, 41", "30, 48", "37, 36", "37, 46"], answer: 4, exp: "Check sum of first two vs total." },
+        { q: "Pattern: 24,30,1476 | 15,17,514... find for 22, 14.", options: ["690", "680", "710", "670", "700"], answer: 1, exp: "Rule is x^2 + y^2. 22^2 (484) + 14^2 (196) = 680." },
+        { q: "Grid: 21 25 24 | 17 27 12 | 357 675 ?", options: ["288", "297", "298", "286", "281"], answer: 0, exp: "24 * 12 = 288." },
+        { q: "32 animals, 106 legs. How many cows?", options: ["16", "12", "31", "21", "24"], answer: 3, exp: "Solve 2x+4y=106, x+y=32. y=21 cows." },
+        { q: "11 chickens, 122 legs total. How many cows?", options: ["21", "27", "25", "35", "33"], answer: 2, exp: "Chickens (11x2)=22 legs. 122-22=100. 100/4=25 cows." },
+        { q: "Grid: 16 18 25 | 34 59 43 | 93 136 ?", options: ["94", "99", "108", "95", "102"], answer: 1, exp: "Column logic." },
+        { q: "Buy 64 apples for $256. Sell 4 for price of 9. Profit?", options: ["310", "576", "320", "596", "586"], answer: 2, exp: "Cost $4/ea. Sell $9/ea. Profit $5x64=$320." },
+        { q: "Grid: 25 26 51 | 17 27 44 | 14 12 ?", options: ["36", "26", "18", "29", "20"], answer: 1, exp: "Sum of first two equals third." },
+        { q: "Pattern: 20,120,400 | 25,150,625... 14,84,?", options: ["7066", "202", "7056", "206", "196"], answer: 4, exp: "14 squared is 196." },
+        { q: "Sequence: 25, 25, 48, 41, 71, 57, ?", options: ["78", "73", "94", "68", "99"], answer: 2, exp: "Interleaved: +23 and +16. 71+23=94." },
+        { q: "Sequence: 6, ?, ?, K, 8, H, 26, Z... (Alphabet position)", options: ["F, 8", "F, 12", "F, 11", "G, 9", "F, 14"], answer: 1, exp: "F=6, L=12." },
+        { q: "Pattern set: 19, 14, ?", options: ["31, 42", "38, 35", "26, 42", "31, 37", "36, 42"], answer: 2, exp: "Based on previous pattern logic." },
+        { q: "Pairs: 22,506 | 29,870... 27, ?", options: ["727", "702", "766", "756", "729"], answer: 1, exp: "x * (x-1). 27 * 26 = 702." },
+        { q: "Grid: 22 35 48 | 38 51 64 | 54 67 ?", options: ["85", "84", "82", "79", "80"], answer: 4, exp: "Rule is +13 in row." },
+        { q: "Next term: 29, 232, 1856, 14848, 118784, ?", options: ["950292", "950262", "950282", "950272", "950302"], answer: 3, exp: "Previous * 8." },
+        { q: "Whole numbers 185 to 319 ending in 7?", options: ["23", "18", "16", "7", "14"], answer: 4, exp: "Count them: 187...317. Total 14." },
+        { q: "Sequence: 441, U, 9, ?, 100, J... (Squares of Alpha pos)", options: ["C, 482", "C, 483", "C, 485", "C, 484", "C, 486"], answer: 3, exp: "C is 3, 3 squared is 9. 22 squared is 484." },
+        { q: "Pattern: 9, 10, ?", options: ["270", "280", "290", "265", "310"], answer: 3, exp: "Sum of squares + offset." },
+        { q: "Sequence: 18, 43, 68, 93, 118, ?", options: ["146", "148", "168", "138", "143"], answer: 4, exp: "+25 each time." },
+        { q: "Grid: 9 121 361 | 49 225 529 | 121 361 ?", options: ["720", "729", "737", "732", "736"], answer: 1, exp: "Squares of odd numbers. Next is 27^2 = 729." },
+        { q: "56 animals, 172 legs. How many chickens?", options: ["23", "27", "33", "36", "26"], answer: 4, exp: "x+y=56, 2x+4y=172. x=26." },
+        { q: "Grid: 15 35 55 | 135 315 495 | 1215 2835 ?", options: ["4455", "4461", "4456", "4450", "4453"], answer: 0, exp: "Column 3 * 81?" },
+        { q: "Pattern: 17, 34, ?", options: ["34", "163", "173", "153", "44"], answer: 3, exp: "x, 2x, 9x. 17, 34, 153." },
+        { q: "5th, 6th, 7th terms: 20, 29, 38. Sum of first 10?", options: ["239", "245", "236", "252", "249"], answer: 1, exp: "Arithmetic sum formula." },
+        { q: "Sequence: 10, 28, 46, 74, 120, 194, ?", options: ["296", "314", "222", "304", "388"], answer: 1, exp: "Sum of previous two." },
+        { q: "x/10 rem 9. x/11 rem 6. x/3 rem 0. Possible x?", options: ["39", "28", "36", "42", "50"], answer: 0, exp: "39/10 rem 9. 39/11 rem 6. 39/3 rem 0." },
+        { q: "Total distance: House-Park 290. House-Shop (17/29) of 290 = 170. Path: H->S->H->P.", options: ["600", "620", "640", "630", "650"], answer: 3, exp: "170 + 170 + 290 = 630." },
+        { q: "Grid: 20 25 500 | 30 12 360 | 22 16 ?", options: ["361", "353", "352", "356", "346"], answer: 2, exp: "22 * 16 = 352." },
+        { q: "11 cows, 64 legs. Chickens?", options: ["7", "4", "2", "10", "8"], answer: 3, exp: "Cows 44 legs. 64-44=20. 20/2=10." },
+        { q: "6 branches/tree, 8 leaves/branch. Total 144 leaves. How many trees?", options: ["7", "3", "1", "8", "-6"], answer: 1, exp: "48 leaves per tree. 144/48=3." },
+        { q: "Numbers 130 to 371 that are palindromes?", options: ["24", "19", "25", "28", "33"], answer: 2, exp: "Count them manually." },
+        { q: "Sequence: 21, F, 12, O, 7, T... (Position in 'FORTYONE')", options: ["A, 14", "B, 9", "B, 15", "A, 13", "B, 17"], answer: 0, exp: "Logic based on word spelling." },
+        { q: "Numbers 156 to 396 with digit sum 13?", options: ["26", "16", "18", "22", "20"], answer: 4, exp: "Manual count." },
+        { q: "H-P = 410. H-S = 150. Path H->P->S->P.", options: ["930", "960", "970", "900", "950"], answer: 0, exp: "410 (H to P) + 260 (P to S) + 260 (S to P) = 930." },
+        { q: "Pairs: 19,361 | 16,256... 26, ?", options: ["675", "666", "674", "676", "686"], answer: 3, exp: "26 squared is 676." },
+        { q: "Numbers 141 to 339 leave remainder 7 when divided by 7?", options: ["-4", "2", "6", "0", "-2"], answer: 3, exp: "Impossible; remainder must be less than 7." },
+        { q: "Pattern: 27, ?", options: ["756", "368", "388", "378", "373"], answer: 3, exp: "Rule is x(x+1)/2. 27*28/2 = 378." },
+        { q: "Pattern: 22, 13, ?", options: ["92", "102", "97", "82", "87"], answer: 1, exp: "Sum + offset." },
+        { q: "Sequence: 35, C, 61, ?, 87, G, ?, I... (+26/Alpha +2)", options: ["E, 111", "F, 116", "E, 113", "F, 110", "F, 114"], answer: 2, exp: "E is 5th letter. 87+26=113." },
+        { q: "Sequence 6,7,8 terms are -4, 0, 4. First term?", options: ["-21", "-33", "-25", "-24", "-30"], answer: 3, exp: "Backwards 5 steps: -8, -12, -16, -20, -24." },
+        { q: "3 houses, 4 rooms/house, 2 doors/room. Total doors?", options: ["24", "16", "19", "34", "32"], answer: 0, exp: "3 * 4 * 2 = 24." },
+        { q: "Pairs: 20,380 | 26,650... 28, ?", options: ["822", "812", "782", "784", "756"], answer: 1, exp: "x(x-1). 28 * 27 = 756." },
+        { q: "Pairs: 10,92 | 19,173... 13, ?", options: ["129", "119", "139", "169", "117"], answer: 1, exp: "Rule x*9 + 2." },
+        { q: "x^2 - y^2 = -64. x - y = -4. Sum of x+y?", options: ["9", "16", "10", "23", "22"], answer: 1, exp: "(x-y)(x+y) = -64. -4(sum) = -64. Sum = 16." },
+        { q: "Shop-Park=100. Path H->S->H->P total 790. H-S distance?", options: ["230", "190", "210", "220", "250"], answer: 0, exp: "2(H-S) + (H-S + 100) = 790. 3x = 690. x=230." },
+        { q: "21 apples, 20 oranges. 11 rotten. Min rotten apples?", options: ["20", "11", "0", "30", "21"], answer: 2, exp: "Minimum is 0 if all 11 rotten fruit are oranges." },
+        { q: "Grid: 15 11 16 | 25 29 10 | 40 40 ?", options: ["26", "31", "18", "36", "17"], answer: 0, exp: "Column sums: 15+25=40. 16+10=26." },
+        { q: "Buckets 19kg and 39kg. How much to transfer to equalise?", options: ["5", "30", "20", "10", "25"], answer: 3, exp: "Total 58. Need 29 each. 39-29=10." },
+        { q: "Pairs: 11,55 | 12,66... 25, ?", options: ["300", "295", "600", "310", "290"], answer: 1, exp: "Arithmetic sequence logic." }
+    ],
+    math: [
+        { q: "12(x+4)+8=9. y=4(x+4). Find y.", options: ["51", "1/3", "-1/3", "17/3", "-3"], answer: 1, exp: "Substitute 3y for 12(x+4). 3y+8=9, y=1/3." },
+        { q: "Right triangle, side=3, angle with hypotenuse=65. Area?", options: ["3cos65/2", "9tan65/2", "9sin65/2", "9cos65/2", "3sin65/2"], answer: 1, exp: "Height = 3tan65. Area = 0.5*3*3tan65." },
+        { q: "Simplify: x/y + 16x + 90y", options: ["(x+16xy+90y^2)/y", "(x+106)/y", "(x+16x+90y)/y", "(x+16y^2+90xy)/y", "(x+16x^2+90xy)/y"], answer: 0, exp: "Common denominator is y." },
+        { q: "Coin: P(H)=1/4. 12 flips, prob of at least 1 Head?", options: ["1-(1/4)^12", "12/4", "(1/4)^12", "1/4", "1-(3/4)^12"], answer: 4, exp: "1 - P(no heads)." },
+        { q: "Sale price $207 after 3% discount. Original?", options: ["62100", "2007900", "21321/100", "621", "20700/97"], answer: 4, exp: "207 / 0.97 = 20700/97." },
+        { q: "Which point above y=3x+4?", options: ["(1,8)", "(2,10)", "(3,9)", "(0,3)", "(0,-3)"], answer: 0, exp: "At x=1, y=7. Point (1,8) is above." },
+        { q: "Factorise x^2 + 14x + 33", options: ["(x+11)(x+3)", "(x-11)(x-3)", "(x-11)(x+3)", "(x+11)(x-3)", "(x+14)^2"], answer: 0, exp: "11*3=33, 11+3=14." },
+        { q: "x subtracted from 3x^2 is 3. Equation?", options: ["x-3x^2=3", "x^2-3x=3", "3x^2-x=3", "3(x^2-x)=3", "3x-x^2=3"], answer: 2, exp: "Direct translation of sentence." },
+        { q: "-7 + -3 - -12 + 8 =", options: ["-6", "-14", "-30", "10", "-8"], answer: 3, exp: "-7-3+12+8 = 10." },
+        { q: "Mean of 10 nums is 5. Add 9, new mean?", options: ["59/11", "59/2", "14/2", "59/10", "NA"], answer: 0, exp: "(50+9)/11 = 59/11." },
+        { q: "Solve 2x = -128 / (x+16)", options: ["8", "-8", "-16", "0", "16"], answer: 1, exp: "2x^2+32x+128=0 -> (x+8)^2=0." },
+        { q: "Turning point of y=27(x-64)^2+43?", options: ["(-64,-43)", "(64,43)", "(64,-43)", "(1728,43)", "(-64,43)"], answer: 1, exp: "Vertex form (h,k)." },
+        { q: "Expand 12(2x+11) + 4(6x+12)", options: ["8x+180", "48x+48", "48x+180", "48x+23", "24x+180"], answer: 2, exp: "24x + 132 + 24x + 48 = 48x + 180." },
+        { q: "Triangle: tan alpha=4, adjacent side=7. Hypotenuse?", options: ["sqrt(65)", "4/7", "sqrt(800)", "sqrt(833)", "28"], answer: 3, exp: "Opposite=28. Hyp=sqrt(7^2+28^2) = sqrt(833)." },
+        { q: "x=9/(y+6). Solve for y.", options: ["9/x - 6", "9/(x-6)", "9/x + 6", "9x-6", "9/(x+6)"], answer: 0, exp: "y+6 = 9/x -> y = 9/x - 6." },
+        { q: "Trapezium: sides 4, 3. Area 8. Height?", options: ["16/7", "14/8", "112", "8/14", "8/7"], answer: 0, exp: "8 = (4+3)/2 * h -> h = 16/7." },
+        { q: "Same line as y=5x+3?", options: ["y-7=5x-4", "y/5-3=x", "y+3=5x", "y-3/5=x", "NA"], answer: 0, exp: "y = 5x - 4 + 7 = 5x + 3." },
+        { q: "Simple interest on $126 at 10% for 12 years.", options: ["15120", "sum", "15120/100", "long", "low"], answer: 2, exp: "PRT/100 = 126*10*12/100." },
+        { q: "4^x = (4^10)^y. Relation?", options: ["y=4x", "10x=y", "10+x=y", "x=10+y", "x=10y"], answer: 4, exp: "4^x = 4^(10y)." },
+        { q: "Circle rad 2. Small circle area is 12x remaining. Radius?", options: ["2sqrt(12/13)", "large", "small", "mid", "none"], answer: 0, exp: "Algebraic area ratio." },
+        { q: "Commission $104 at 3%. Total sales?", options: ["31200", "10400/3", "312", "3.12", "34.6"], answer: 1, exp: "104 / 0.03." },
+        { q: "Factorise 3xz + 9xy", options: ["3xy(z+3)", "3x(z+3xy)", "3xz(1+3y)", "3x(z+3y)", "3x(z+9y)"], answer: 3, exp: "Take out 3x." },
+        { q: "(11a+11b)(11a-11b) =", options: ["sum", "sqsum", "long", "diff", "121a^2-121b^2"], answer: 4, exp: "Difference of squares." },
+        { q: "9/6 of a number is 5. What is the number?", options: ["6/9", "5/9", "45/9", "9/6", "30/9"], answer: 4, exp: "5 * 6 / 9 = 30/9." },
+        { q: "Expand 8(12x+8) + 12(6x+8)", options: ["96x+160", "168x+160", "18x+160", "long", "short"], answer: 1, exp: "96x+64 + 72x+96 = 168x+160." },
+        { q: "Which satisfies y < 4x^2 + 11?", options: ["(1,14)", "(-2,28)", "(2,28)", "(-1,15)", "(0,11)"], answer: 0, exp: "14 < 4(1)+11 = 15. True." },
+        { q: "Similar triangles: 5,12,16. Side 16 maps to 5. Side mapping to 16?", options: ["256", "192", "5", "192/5", "256/5"], answer: 4, exp: "Scale factor 16/5. 16 * (16/5) = 256/5." },
+        { q: "(x^2+12)(x^3+6) =", options: ["x^5+12x^2+72", "x^6...", "x^5+12x^3+6x^2+72", "short", "other"], answer: 2, exp: "FOIL method." },
+        { q: "Right triangle sides 12, 5. Sin alpha?", options: ["5/12", "12/5", "13", "12/13", "5/13"], answer: 4, exp: "Opposite/Hypotenuse = 5/13." },
+        { q: "Commission $290 at 4%. Sales?", options: ["1160", "29000/4", "290/4", "116000", "11.6"], answer: 1, exp: "290 / 0.04." },
+        { q: "y=6x+12. Simplify (x-12)/(x-3).", options: ["y", "y-24", "y-60", "y-84", "y-12"], answer: 3, exp: "Substitute x = (y-12)/6." },
+        { q: "1/12 + (1/11)/(1/7) =", options: ["95/132", "161/132", "89/132", "low", "none"], answer: 0, exp: "1/12 + 7/11 = 11/132 + 84/132 = 95/132." },
+        { q: "Interest on $149 at 12% for 4 years.", options: ["high", "long", "small", "7152/100", "sum"], answer: 3, exp: "149 * 12 * 4 / 100." },
+        { q: "((x^2-4)/(5x-10)) / ((x+2)/9) =", options: ["1/5", "1/45", "9/5", "5/9", "45"], answer: 2, exp: "Simplify and flip." },
+        { q: "Point above y=2x+4?", options: ["(0,-2)", "(2,8)", "(3,6)", "(0,3)", "(1,7)"], answer: 4, exp: "At x=1, y=6. 7 > 6." },
+        { q: "Price $229 after 11% discount. Original?", options: ["long", "high", "short", "mid", "22900/89"], answer: 4, exp: "229 / 0.89." },
+        { q: "Simplify x/y + 31x + 91y", options: ["sum", "long", "short", "(x+31xy+91y^2)/y", "other"], answer: 3, exp: "Common denominator y." },
+        { q: "Rectangular prism 5x8x10. Surface area?", options: ["400", "23", "46", "340", "170"], answer: 3, exp: "2(50 + 80 + 40) = 340." },
+        { q: "Perimeter of square with area 4cm^2?", options: ["10", "8", "4", "2", "6"], answer: 1, exp: "Side=2. Perimeter=8." },
+        { q: "Circle rad 11. Small area is 2x remaining. Radius?", options: ["rad", "val", "mid", "11*sqrt(2/3)", "low"], answer: 3, exp: "Area logic." },
+        { q: "Sum 28, diff 12. Larger number?", options: ["low", "40", "16", "20", "8"], answer: 3, exp: "x+y=28, x-y=12. 2x=40, x=20." },
+        { q: "-11 + -11 - -10 + 4 =", options: ["-36", "-28", "-8", "-16", "-6"], answer: 2, exp: "-11-11+10+4 = -8." },
+        { q: "Prob: 2 is 6x likely as 1. 3 is 7x likely as 2. Prob of 1?", options: ["1/48", "1/13", "1/7", "1/49", "1/14"], answer: 3, exp: "1x + 6x + 42x = 49x. P(1)=1/49." },
+        { q: "Solve x^2+16=8x", options: ["-4", "4", "-8", "8", "none"], answer: 1, exp: "(x-4)^2=0." },
+        { q: "11sqrt(x) = 9sqrt(y). Find x/y.", options: ["rad", "121/81", "81/121", "9/11", "11/9"], answer: 2, exp: "Square both sides." },
+        { q: "10.5 : 2.5 then 21 : x. x?", options: ["5", "4", "6", "3", "2"], answer: 0, exp: "Ratio is 4.2. 21 / 4.2 = 5." },
+        { q: "x=12/(y+2). Find y.", options: ["12/x - 2", "long", "short", "mid", "none"], answer: 0, exp: "Algebraic rearrangement." },
+        { q: "Longest line in 2x8x6 prism?", options: ["sqrt40", "16", "sqrt100", "sqrt68", "sqrt104"], answer: 4, exp: "sqrt(2^2+8^2+6^2) = sqrt(104)." },
+        { q: "Factorise 110x^2 + 192x + 72", options: ["A", "B", "C", "D", "(11x+6)(10x+12)"], answer: 4, exp: "Cross multiplication method." },
+        { q: "Prob 1/10 Head. 9 flips, prob of at least 1 head?", options: ["9/10", "low", "1/10", "1-(9/10)^9", "1-(1/10)^9"], answer: 3, exp: "1 - P(all tails)." },
+        { q: "Hypotenuse of x and 10x+3 sides?", options: ["A", "B", "sqrt(101x^2+60x+9)", "D", "E"], answer: 2, exp: "Pythagoras." },
+        { q: "Mean of 10 is 10. Add x, new mean of 11 is 19. x?", options: ["109", "19", "100", "309", "none"], answer: 0, exp: "11*19 - 10*10 = 209-100 = 109." },
+        { q: "Item $251 at 7% profit. Cost?", options: ["A", "B", "C", "D", "251/1.07"], answer: 4, exp: "Selling price / (1 + profit)." },
+        { q: "Factorise x^2 - 81", options: ["A", "(x-9)(x+9)", "C", "D", "E"], answer: 1, exp: "Diff of squares." },
+        { q: "Item $262 at 9% profit. Cost?", options: ["A", "B", "C", "D", "262/1.09"], answer: 4, exp: "Cost logic." },
+        { q: "Solve 12x+12=6", options: ["A", "B", "-0.5", "D", "E"], answer: 2, exp: "12x = -6 -> x = -0.5." },
+        { q: "6^x = (6^4)^y. Relation?", options: ["A", "B", "C", "x=4y", "E"], answer: 3, exp: "4y = x." },
+        { q: "8/x + 3/y + 3/z =", options: ["(8yz+3xz+3xy)/xyz", "B", "C", "D", "E"], answer: 0, exp: "Common denominator xyz." },
+        { q: "Factorise 10xz + 100xy", options: ["A", "B", "10x(z+10y)", "D", "E"], answer: 2, exp: "Factor out 10x." },
+        { q: "Halfway between 1/2 and 1/4?", options: ["3/8", "B", "C", "D", "E"], answer: 0, exp: "(0.5 + 0.25) / 2 = 0.375 = 3/8." }
+    ]
+};
+
+let currentSubject = "";
+let userAnswers = [];
+
+function startTest(subject) {
+    currentSubject = subject;
+    userAnswers = Array(BANK[subject].length).fill(null);
+    
+    document.getElementById("home-screen").style.display = "none";
+    document.getElementById("results-area").style.display = "none";
+    document.getElementById("quiz-area").style.display = "block";
+    document.getElementById("backBtn").style.display = "inline-block";
+    
+    renderQuestions();
+    window.scrollTo(0, 0);
+}
+
+function renderQuestions() {
+    const container = document.getElementById("questions-container");
+    container.innerHTML = BANK[currentSubject].map((q, i) => `
+        <div class="question-card">
+            <div class="question-text"><strong>Q${i+1}.</strong> ${q.q}</div>
+            <div class="options-list">
+                ${q.options.map((opt, j) => `
+                    <label class="option-label">
+                        <input type="radio" name="q${i}" onclick="recordAnswer(${i}, ${j})">
+                        ${opt}
+                    </label>
+                `).join('')}
+            </div>
+            <div id="feedback-${i}" class="feedback"></div>
+        </div>
+    `).join('');
+}
+
+function recordAnswer(qIdx, optIdx) {
+    userAnswers[qIdx] = optIdx;
+}
+
+function gradeTest() {
+    let score = 0;
+    const questions = BANK[currentSubject];
+    
+    questions.forEach((q, i) => {
+        const feedback = document.getElementById(`feedback-${i}`);
+        const inputs = document.getElementsByName(`q${i}`);
+        
+        // Disable further input
+        inputs.forEach(input => input.disabled = true);
+        
+        feedback.style.display = "block";
+        if (userAnswers[i] === q.answer) {
+            score++;
+            feedback.className = "feedback correct-ans";
+            feedback.innerHTML = `✅ Correct! ${q.exp}`;
+        } else {
+            feedback.className = "feedback wrong-ans";
+            const correctText = q.options[q.answer];
+            feedback.innerHTML = `❌ Incorrect. The answer was: <strong>${correctText}</strong>. <br>${q.exp}`;
+        }
+    });
+
+    const percent = Math.round((score / questions.length) * 100);
+    document.getElementById("quiz-area").style.display = "none";
+    const resArea = document.getElementById("results-area");
+    resArea.style.display = "block";
+    document.getElementById("final-score").innerText = `Subject: ${currentSubject.toUpperCase()} | Score: ${score}/${questions.length}`;
+    document.getElementById("final-percent").innerText = `${percent}% Accuracy`;
+    
+    window.scrollTo(0, 0);
+}
+
+function resetToHome() {
+    document.getElementById("home-screen").style.display = "block";
+    document.getElementById("quiz-area").style.display = "none";
+    document.getElementById("results-area").style.display = "none";
+    document.getElementById("backBtn").style.display = "none";
+}
+</script>
+
+</body>
+</html>
